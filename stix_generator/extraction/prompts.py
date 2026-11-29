@@ -35,10 +35,23 @@ aliases, rather than creating near-duplicate entities.
 
 ## Entity types and their `properties` fields
 
-- **threat-actor**: an individual or group. properties: `roles` (list, from: {_vocab(vocab.THREAT_ACTOR_ROLE)}), \
+- **threat-actor**: the actual individual, group, or organization behind malicious activity. properties: \
+`roles` (list, from: {_vocab(vocab.THREAT_ACTOR_ROLE)}), \
 `sophistication` (one of: {_vocab(vocab.THREAT_ACTOR_SOPHISTICATION)}), `primary_motivation` (one of: \
 {_vocab(vocab.ATTACK_MOTIVATION)}) — include only if stated; pick the closest vocabulary value rather than \
 inventing a phrase.
+- **intrusion-set**: a named cluster of adversary activity that analysts track over time — usually a \
+vendor's name for a group, such as APT28, FIN7, UNC2452, or a ransomware gang's name. properties: \
+`resource_level` (one of: {_vocab(vocab.ATTACK_RESOURCE_LEVEL)}), `primary_motivation` (one of: \
+{_vocab(vocab.ATTACK_MOTIVATION)}), `goals` (list of short phrases), `first_seen` (ISO date str) — include \
+only if stated.
+  **threat-actor vs intrusion-set:** a group name that a report (or another vendor) uses to *track* \
+activity is an `intrusion-set`, and the names other vendors use for the same group are its aliases. A \
+`threat-actor` is the actual individual, organization, or government behind the activity — a named person \
+or handle, a government agency, a company, or a group that speaks for itself (such as a self-declared \
+hacktivist collective). When a report says a tracked group works for, or is run by, an identifiable actor, \
+extract both and link them with intrusion-set `attributed-to` threat-actor. If a report names only a \
+tracked group, extract only the intrusion-set; do not invent an actor behind it.
 - **identity**: an organization, sector, or individual that is a victim, or a named real-world identity \
 behind an alias. properties: `identity_class` (one of: {_vocab(vocab.IDENTITY_CLASS)}), `sectors` (list, from: {_vocab(vocab.INDUSTRY_SECTOR)}).
 - **malware**: software *written to do harm* — implants, loaders, RATs, ransomware, webshells, exploit \
@@ -71,7 +84,7 @@ URL scheme exactly as the report gives it; do not add one the report doesn't sta
 observables that belong to victims or third parties unless the report frames them as attacker-controlled.
 
 Observables go in the separate top-level `observables` array, using the `observable_type` / `value` \
-fields — never inside `entities`. The `entities` array is only for the nine entity types listed above. A \
+fields — never inside `entities`. The `entities` array is only for the ten entity types listed above. A \
 domain name is an observable, not an entity, even if it's central to the story.
 
 ## Report metadata
@@ -92,9 +105,10 @@ types domain-name, ipv4-addr, ipv6-addr, url):
 
 {prompt_table()}
 
-Common notes: only `malware` can `exploits` a vulnerability — a threat-actor or tool `targets` it. A \
-threat-actor or tool that talks to a domain/IP `uses` an `infrastructure` entity, which in turn \
-`communicates-with` or `consists-of` the observable; do not draw `communicates-with` from a tool or actor. \
+Common notes: only `malware` can `exploits` a vulnerability — a threat-actor, intrusion-set, or tool \
+`targets` it. A threat-actor, intrusion-set, or tool that talks to a domain/IP `uses` an `infrastructure` \
+entity, which in turn `communicates-with` or `consists-of` the observable; do not draw `communicates-with` \
+from a tool or actor. An intrusion-set `originates-from` a location (a threat-actor is `located-at` one). \
 Fall back to `related-to` only if nothing in the table fits. Every relationship must be directly \
 supported by the text — do not infer relationships the report doesn't state. Do not introduce entities \
 that were not in the list; if a needed entity is missing, omit the relationship.

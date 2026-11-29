@@ -65,7 +65,7 @@ As cells run, you'll see output appear directly underneath them — text, lists,
 
 ### What it costs / how long it takes
 
-Almost everything in the notebook is instant and free (it's just Python code running on your machine). The one exception is the cell that calls `extract(...)` — that's the step that sends the report to Claude and costs a small amount on your API account. It typically takes 10–40 seconds. Everything before and after that cell can be re-run freely at no cost.
+Almost everything in the notebook is instant and free (it's just Python code running on your machine). The exceptions are the cells that call `extract(...)`. Those send the report to Claude (three calls per extraction) and cost money on your API account. On the default model, Claude Opus 5, each extraction costs about 2.5× what it did on Sonnet 5 per token, and takes longer. The two-pass comparison near the end runs a *second* full extraction when its guard is switched on (`if True and ...`). Everything else can be re-run freely at no cost.
 
 ### Stopping Jupyter Lab when you're done
 
@@ -81,6 +81,17 @@ Close the browser tab, then go back to the terminal window and press **Ctrl + C*
 
 **You renamed/moved this folder again** — the kernel and some installed command shortcuts remember the exact folder path they were set up with. If you move this folder, dependencies need to be reinstalled and the kernel re-registered from the new location; ask your assistant to redo that setup rather than trying to fix it by hand.
 
+## Reviewing extractions in the browser (STIX Workbench)
+
+A local web UI for submitting reports, checking every extracted item against the source text,
+correcting mistakes, and saving the result as a gold-standard file:
+
+```
+.venv\Scripts\python.exe -m stix_generator.workbench
+```
+
+Then open **http://localhost:8000**. See [WORKBENCH.md](WORKBENCH.md) for the full guide.
+
 ## Running from the command line instead
 
 If you'd rather run the whole pipeline in one shot without the notebook:
@@ -94,6 +105,14 @@ entities pass A found, (C) a verdict on every relationship — `supported`, `dow
 verb the text actually supports), or `unsupported` (dropped). Every call sends the same tools, system
 prompt, and a cached copy of the report, so passes B and C mostly read from the prompt cache rather
 than re-paying for the report.
+
+**Model.** Extraction uses Claude Opus 5 (`claude-opus-5`) by default. Override per run with
+`--model <id>`, or for every run by putting `STIX_GENERATOR_MODEL=<id>` in `.env`. Threat reports read
+a lot like offensive-security material, so Opus 5's safety classifiers occasionally decline one;
+requests opt into server-side fallback, which re-runs a declined pass on the model Anthropic
+recommends for that refusal category (Claude Opus 4.8 for cyber). When that happens the run prints
+an `EXTRACTION NOTE: Fallback model served ...` line, so you know which passes it affected. If the
+fallback also declines, the run stops with a refusal error.
 
 Flags: `--critic` adds one call after pass A where the model re-reads its own entity draft for
 hallucinations, wrong types, and omissions. `--no-verifier` skips pass C (two-pass mode), which is
@@ -111,7 +130,7 @@ an `indicator` with a STIX pattern, joined by `indicator --based-on--> observabl
 identity is set as `created_by_ref` on every SDO/SRO.
 
 Typed properties that take a STIX open vocabulary (`roles`, `sophistication`, `primary_motivation`,
-`malware_types`, `tool_types`, `infrastructure_types`, `identity_class`, `sectors`) are normalized against
+`resource_level`, `malware_types`, `tool_types`, `infrastructure_types`, `identity_class`, `sectors`) are normalized against
 the spec lists in `stix_generator/stix/vocab.py`; values that don't map are moved into the object's
 description as "Reported <property>: ..." with a build warning. Relationships are checked against the
 spec's allowed (source, verb, target) pairings in `stix_generator/stix/relationships.py` and rewritten
@@ -168,8 +187,10 @@ the network or needs an API key.
 
 - `stix_generator/` — the actual pipeline code (ingestion → extraction → construction → validation)
 - `stix_generator/evaluation/` — precision/recall/F1 scoring against gold-standard extractions
+- `stix_generator/workbench/` — the STIX Workbench review UI (server + single-file HTML page)
 - `data/reports/` — put source PDF/text reports here
 - `data/output/` — generated STIX bundles land here
 - `data/golden/` — hand-verified gold-standard extractions, used to score accuracy
+- `data/workbench/` — one folder per Workbench run (report text, original and edited IR, review marks)
 - `phase1_walkthrough.ipynb` — the interactive notebook described above
 - `third_party/cti-stix2-json-schemas/` — official STIX 2.1 JSON schemas, included as a git submodule (see note in `stix_generator/validation/validator.py` for why); see "Getting the code" above if this folder looks empty

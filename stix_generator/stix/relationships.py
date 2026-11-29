@@ -28,6 +28,13 @@ ALLOWED: dict[tuple[str, str], set[str]] = {
     ("infrastructure", "hosts"): {"tool", "malware"},
     ("infrastructure", "located-at"): {"location"},
     ("infrastructure", "uses"): {"infrastructure"},
+    ("intrusion-set", "attributed-to"): {"threat-actor"},
+    ("intrusion-set", "compromises"): {"infrastructure"},
+    ("intrusion-set", "hosts"): {"infrastructure"},
+    ("intrusion-set", "owns"): {"infrastructure"},
+    ("intrusion-set", "originates-from"): {"location"},
+    ("intrusion-set", "targets"): {"identity", "location", "vulnerability"},
+    ("intrusion-set", "uses"): {"attack-pattern", "infrastructure", "malware", "tool"},
     ("malware", "authored-by"): {"threat-actor", "intrusion-set"},
     ("malware", "beacons-to"): {"infrastructure"},
     ("malware", "exfiltrates-to"): {"infrastructure"},
@@ -67,6 +74,7 @@ REWRITES: dict[str, list[str]] = {
     "hosts": ["consists-of", "uses"],
     "controls": ["uses"],
     "delivers": ["uses"],
+    "located-at": ["originates-from"],  # intrusion-set/campaign/malware "located-at" -> originates-from
 }
 
 
