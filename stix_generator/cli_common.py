@@ -3,13 +3,15 @@
 import argparse
 from pathlib import Path
 
-from stix_generator.extraction.extractor import DEFAULT_MODEL
+from stix_generator.extraction.extractor import default_model
 
 
 def add_extraction_args(parser: argparse.ArgumentParser) -> None:
-    """Adds the report path, --model, and --critic args common to both CLIs."""
+    """Adds the report path, --model, and --critic args common to both CLIs. Call it after
+    loading .env, so the --model default picks up STIX_GENERATOR_MODEL from there."""
     parser.add_argument("report", type=Path, help="Path to a .pdf, .txt, or .md CTI report")
-    parser.add_argument("--model", type=str, default=DEFAULT_MODEL, help="Claude model to use for extraction")
+    model = default_model()
+    parser.add_argument("--model", type=str, default=model, help=f"Claude model to use for extraction (default: {model})")
     parser.add_argument(
         "--critic",
         action="store_true",

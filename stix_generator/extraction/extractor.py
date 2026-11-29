@@ -38,7 +38,20 @@ from stix_generator.extraction.schema import (
     verdict_tool_schema,
 )
 
-DEFAULT_MODEL = os.environ.get("STIX_GENERATOR_MODEL", "claude-opus-5")
+FALLBACK_MODEL = "claude-opus-5"
+
+
+def default_model() -> str:
+    """The model to use when none is given: STIX_GENERATOR_MODEL, else FALLBACK_MODEL.
+
+    Read when called, not when this module is imported: every entry point loads .env in
+    main(), after its imports, so a value read at import time would never see .env."""
+    return os.environ.get("STIX_GENERATOR_MODEL", "").strip() or FALLBACK_MODEL
+
+
+# The default as it stood when this module was imported. Kept for code that imports it
+# after loading .env itself (the walkthrough notebook); new code should call default_model().
+DEFAULT_MODEL = default_model()
 MAX_ATTEMPTS = 3
 MAX_TOKENS_CEILING = 32000
 # Thinking is on by default on Claude Opus 5 and max_tokens caps thinking + output
@@ -252,15 +265,17 @@ def apply_verdicts(
 
 def extract(
     report_text: str,
-    model: str = DEFAULT_MODEL,
+    model: str | None = None,
     enable_critic: bool = False,
     enable_verifier: bool = True,
 ) -> tuple[ExtractionResult, list[str]]:
     """Returns (result, warnings). warnings holds pass C notes, a note for any pass a
     fallback model served, and grounding warnings.
 
-    enable_critic adds one extra call after pass A that re-reads the entity draft.
-    enable_verifier=False skips pass C (two-pass mode), useful for A/B measurement."""
+    model defaults to default_model(). enable_critic adds one extra call after pass A that
+    re-reads the entity draft. enable_verifier=False skips pass C (two-pass mode), useful
+    for A/B measurement."""
+    model = model or default_model()
     client = Anthropic()
     # Identical tool list on every call: tools are the first segment of the cache prefix,
     # so any per-pass difference here would defeat caching of the report block.

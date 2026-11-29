@@ -171,10 +171,12 @@ def flag_parser(gold: ExtractionResult) -> Callable[[dict], ReviewResult]:
 def review_gold(
     report_text: str,
     gold: ExtractionResult,
-    model: str = extractor.DEFAULT_MODEL,
+    model: str | None = None,
 ) -> dict:
     """One model call. Returns {flags, served_by, usage}; flags reference relationships by
-    their (source, verb, target) triple rather than list position."""
+    their (source, verb, target) triple rather than list position. model defaults to
+    extractor.default_model()."""
+    model = model or extractor.default_model()
     client = Anthropic()
     tools = [review_tool_schema()]
     messages = [{"role": "user", "content": [

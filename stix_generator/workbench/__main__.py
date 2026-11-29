@@ -14,7 +14,7 @@ from pathlib import Path
 import uvicorn
 from dotenv import load_dotenv
 
-from stix_generator.extraction.extractor import DEFAULT_MODEL
+from stix_generator.extraction.extractor import default_model
 from stix_generator.workbench.server import create_app
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -22,10 +22,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 def main() -> None:
     load_dotenv(PROJECT_ROOT / ".env")
+    model = default_model()  # after load_dotenv, so STIX_GENERATOR_MODEL in .env counts
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--data", type=Path, default=PROJECT_ROOT / "data", help="data folder (default: the repo's data/)")
-    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Claude model for extraction (default: {DEFAULT_MODEL})")
+    parser.add_argument("--model", default=model, help=f"Claude model for extraction (default: {model})")
     args = parser.parse_args()
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
