@@ -4,3 +4,6 @@ stix2-validator>=3.2.0
 pydantic>=2.7
 python-dotenv>=1.0
 pypdf>=4.0
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9

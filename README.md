@@ -81,6 +81,17 @@ Close the browser tab, then go back to the terminal window and press **Ctrl + C*
 
 **You renamed/moved this folder again** — the kernel and some installed command shortcuts remember the exact folder path they were set up with. If you move this folder, dependencies need to be reinstalled and the kernel re-registered from the new location; ask your assistant to redo that setup rather than trying to fix it by hand.
 
+## Reviewing extractions in the browser (STIX Workbench)
+
+A local web UI for submitting reports, checking every extracted item against the source text,
+correcting mistakes, and saving the result as a gold-standard file:
+
+```
+.venv\Scripts\python.exe -m stix_generator.workbench
+```
+
+Then open **http://localhost:8000**. See [WORKBENCH.md](WORKBENCH.md) for the full guide.
+
 ## Running from the command line instead
 
 If you'd rather run the whole pipeline in one shot without the notebook:
@@ -176,8 +187,10 @@ the network or needs an API key.
 
 - `stix_generator/` — the actual pipeline code (ingestion → extraction → construction → validation)
 - `stix_generator/evaluation/` — precision/recall/F1 scoring against gold-standard extractions
+- `stix_generator/workbench/` — the STIX Workbench review UI (server + single-file HTML page)
 - `data/reports/` — put source PDF/text reports here
 - `data/output/` — generated STIX bundles land here
 - `data/golden/` — hand-verified gold-standard extractions, used to score accuracy
+- `data/workbench/` — one folder per Workbench run (report text, original and edited IR, review marks)
 - `phase1_walkthrough.ipynb` — the interactive notebook described above
 - `third_party/cti-stix2-json-schemas/` — official STIX 2.1 JSON schemas, included as a git submodule (see note in `stix_generator/validation/validator.py` for why); see "Getting the code" above if this folder looks empty

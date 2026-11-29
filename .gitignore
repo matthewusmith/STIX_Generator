@@ -16,4 +16,5 @@ __pycache__/
 data/output/
 data/reports/
 data/runs/
+data/workbench/
 .pytest_cache/
