@@ -1,0 +1,49 @@
+NOTIONAL TEST DOCUMENT - All actors, organizations, malware, vulnerabilities and indicators in this report are fictional and were created to test the STIX Generator.
+
+Poisoned Build: A Trojanized Release of the quartzpack Build Plugin
+
+Saltmarsh Threat Unit
+Published: 2026-08-21
+https://saltmarsh.example/blog/poisoned-build-quartzpack
+
+SUMMARY
+
+On 2 August 2026, an attacker published a trojanized version of quartzpack, an open-source build plugin used to bundle JavaScript applications. Version 4.2.1 of the plugin, which was available for roughly 31 hours, contained a post-install script that installed a remote access trojan on developers' workstations and continuous integration (CI) servers. We track the malware as LODESTAR. It is the same family that other researchers have called LodeRAT and Lodestone.
+
+We have not attributed this activity to a known group. We track the operator as UNC-SM-0193, an unattributed cluster.
+
+HOW THE COMPROMISE HAPPENED
+
+The attacker obtained the publishing token of a quartzpack maintainer, most likely through a phishing message that impersonated the package registry (T1566.002, Spearphishing Link). Using the stolen token, the attacker published quartzpack 4.2.1 to the public package registry (T1195.002, Compromise Software Supply Chain).
+
+At the same time, the attacker registered quartzpak and quartz-pack, two typosquatted package names that contained the same malicious post-install script.
+
+THE MALICIOUS PAYLOAD
+
+The post-install script in quartzpack 4.2.1 checked whether it was running in a CI environment or on a developer workstation. In both cases it downloaded a second-stage archive from hxxp://pkg-mirror.quartzpack[.]test/dist/quartzpack-4.2.1.tgz. The domain pkg-mirror.quartzpack[.]test is an attacker-registered lookalike of the project's official mirror and has no connection to the quartzpack maintainers.
+
+The archive installed LODESTAR. LODESTAR is a cross-platform remote access trojan written in Rust. It collects environment variables, SSH keys, and cloud credentials from build systems (T1552.001, Credentials In Files), and can execute arbitrary commands.
+
+COMMAND AND CONTROL
+
+LODESTAR uses DNS tunneling for command and control (T1071.004). It encodes data in subdomains of t.lodestar-cdn[.]test and receives tasking in TXT records. The authoritative name server for lodestar-cdn[.]test is ns1.lodestar-cdn[.]test, at the IPv6 address 2001:db8:4a7f::25.
+
+When DNS tunneling fails, LODESTAR falls back to HTTPS and connects directly to 203.0.113.190.
+
+VICTIMS
+
+The trojanized package was downloaded approximately 9,400 times before the registry removed it. We confirmed LODESTAR infections at eleven organizations, most of them software developers and financial services firms in Germany and Japan. One confirmed victim, a payment processor in Germany, reported that LODESTAR stole cloud credentials from its CI server, and that these credentials were later used to access a storage bucket.
+
+WHAT TO DO
+
+Any system that installed quartzpack 4.2.1, quartzpak or quartz-pack should be treated as compromised. Rotate every secret that was available to those systems. The quartzpack maintainers have released version 4.2.2, which is clean.
+
+INDICATORS OF COMPROMISE
+
+Packages: quartzpack 4.2.1, quartzpak (all versions), quartz-pack (all versions)
+hxxp://pkg-mirror.quartzpack[.]test/dist/quartzpack-4.2.1.tgz
+pkg-mirror.quartzpack[.]test
+t.lodestar-cdn[.]test
+ns1.lodestar-cdn[.]test
+2001:db8:4a7f::25
+203.0.113.190

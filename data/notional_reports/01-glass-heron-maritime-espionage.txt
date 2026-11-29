@@ -1,0 +1,52 @@
+NOTIONAL TEST DOCUMENT - All actors, organizations, malware, vulnerabilities and indicators in this report are fictional and were created to test the STIX Generator.
+
+Operation GLASS HERON: BRINE LANTERN Targets Maritime Logistics Operators
+
+Quillmere Threat Research
+Published: 2026-03-12
+https://research.quillmere.example/reports/glass-heron
+
+EXECUTIVE SUMMARY
+
+Since at least September 2025, Quillmere Threat Research has tracked an espionage campaign we call Operation GLASS HERON. The campaign targets port operators, freight forwarders and shipping registries in Singapore, the Netherlands and Panama. We attribute the activity with moderate confidence to BRINE LANTERN, a threat actor that other vendors track as Cobalt Gull and TA-417. We assess that BRINE LANTERN operates on behalf of the intelligence services of the Republic of Kestrava, and that its primary motivation is the collection of commercial and logistics intelligence about cargo routing and sanctions enforcement.
+
+BRINE LANTERN is a sophisticated, well-resourced actor. In this campaign it combined exploitation of an internet-facing cargo management portal with two custom malware families, SALTREED and HERONSPOOL, and a web shell we call PIERGATE.
+
+INITIAL ACCESS
+
+In every intrusion we investigated, BRINE LANTERN gained initial access by exploiting CVE-2099-21455, an unauthenticated file upload vulnerability in the Tidewater Cargo Portal, a web application widely used by mid-sized port operators. The flaw has a CVSS score of 9.8 and is fixed in Tidewater Cargo Portal version 7.4.2. The actor exploited the vulnerability to upload the PIERGATE web shell to the portal's attachments directory (MITRE ATT&CK T1190, Exploit Public-Facing Application, and T1505.003, Web Shell).
+
+PIERGATE is a small ASPX web shell that accepts commands in an HTTP header and returns output base64-encoded in the response body. We observed the actor using PIERGATE to run reconnaissance commands and to write the HERONSPOOL loader to disk.
+
+EXECUTION AND PERSISTENCE
+
+HERONSPOOL is a .NET loader that decrypts and launches SALTREED in memory. The actor launched HERONSPOOL through PowerShell (T1059.001) and established persistence with a scheduled task named "PortSyncUpdater" (T1053.005).
+
+SALTREED is a full-featured backdoor. It supports file transfer, screenshot capture, keylogging and an interactive shell. SALTREED communicates with its command-and-control (C2) servers over HTTPS (T1071.001), disguising its traffic as requests for a JavaScript file from a content delivery network.
+
+COMMAND AND CONTROL
+
+SALTREED beacons to portal-sync.harbornet[.]example, which resolved to 203.0.113.47 throughout the campaign. A second C2 server, 198.51.100.12, was hard-coded as a fallback in every SALTREED sample we recovered. The beacon requests the path hxxps://cdn-updates.tidewater-cdn[.]test/assets/v2/sync.js, which is served by the same actor-controlled infrastructure; the domain tidewater-cdn[.]test impersonates the portal vendor and is not associated with Tidewater Software.
+
+We assess that the actor rents these servers from a bulletproof hosting provider, and that 203.0.113.47 and 198.51.100.12 together make up a single C2 cluster.
+
+COLLECTION AND EXFILTRATION
+
+Once established, BRINE LANTERN searched file shares for vessel manifests, customs declarations and correspondence with sanctions authorities (T1005, Data from Local System). The actor compressed collected files into password-protected archives (T1560.001) and exfiltrated them to its own cloud storage using the legitimate rclone utility (T1048, Exfiltration Over Alternative Protocol).
+
+At one victim, Meridian Port Holdings in the Netherlands, the actor also accessed the company's public customer portal at portal.meridianports.example. That domain belongs to the victim and is not part of the actor's infrastructure.
+
+VICTIMOLOGY
+
+We identified seven victim organizations: four port operators, two freight forwarders and one national shipping registry. Confirmed victims include Meridian Port Holdings (Netherlands) and the Panama Maritime Registry Office. All victims operate in the transportation sector, and the shipping registry is a government organization.
+
+RECOMMENDATIONS
+
+Organizations running the Tidewater Cargo Portal should upgrade to version 7.4.2 immediately and review the attachments directory for unexpected .aspx files. Quillmere customers are protected by the Quillmere Sentinel platform.
+
+INDICATORS OF COMPROMISE
+
+portal-sync.harbornet[.]example
+203.0.113.47
+198.51.100.12
+hxxps://cdn-updates.tidewater-cdn[.]test/assets/v2/sync.js

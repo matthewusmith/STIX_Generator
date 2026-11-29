@@ -1,0 +1,36 @@
+NOTIONAL TEST DOCUMENT - All actors, organizations, malware, vulnerabilities and indicators in this report are fictional and were created to test the STIX Generator.
+
+Grey Tide Collective: Hacktivist Theater, Real DDoS, and an Unproven State Link
+
+Tamsin Bay Security Labs
+Published: 2026-10-02
+
+KEY JUDGMENTS
+
+1. Grey Tide Collective, a self-described hacktivist group, conducted distributed denial-of-service (DDoS) attacks against government websites in the Federation of Ostmark between 14 and 29 September 2026. We assess with high confidence that these attacks occurred and caused outages of up to six hours.
+
+2. Grey Tide Collective claimed to have breached the Ostmark Ministry of Transport and stolen 40 GB of data. We have found no evidence to support this claim. The files the group published appear to be recycled from a 2023 leak.
+
+3. Some researchers have linked Grey Tide Collective to DUSKWIRE, a state-sponsored espionage group associated with the Valdorian Republic. We assess with low confidence that the two may be related. The main evidence is that both groups used the server 198.51.100.150 during the same week. We have not observed any DUSKWIRE malware in Grey Tide activity, and the overlap could be explained by shared commercial hosting.
+
+THE DDOS ATTACKS
+
+Grey Tide's attacks used TIDEPOOL, a botnet of compromised home routers that floods targets with HTTP requests (T1498, Network Denial of Service; T1499.002, Service Exhaustion Flood). TIDEPOOL bots receive their target lists from a C2 server at 203.0.113.212.
+
+To supplement the botnet, the group also paid for StormRent, a commercial "stress testing" service that is legitimately marketed for load testing but is widely abused for DDoS attacks.
+
+Targets included the Ostmark tax authority portal, the national weather service, and three regional government websites. All targets are government organizations in the Federation of Ostmark.
+
+THE BREACH CLAIM
+
+On 20 September, Grey Tide posted on its messaging channel that it had exploited CVE-2099-44120, a remote code execution flaw in the GovPortal content management system, to break into the Ministry of Transport. This claim is false. The ministry does not run GovPortal, and the ministry's own investigation found no intrusion. We list the CVE here only because the group referenced it.
+
+DUSKWIRE BACKGROUND
+
+DUSKWIRE has conducted cyber espionage against foreign ministries since at least 2021, using a custom backdoor called NIGHTLOCKET. DUSKWIRE's primary motivation is assessed to be the collection of political intelligence for the Valdorian Republic. As stated above, NIGHTLOCKET has not been seen in any Grey Tide activity.
+
+INDICATORS OF COMPROMISE
+
+203.0.113.212 - TIDEPOOL C2 server
+198.51.100.150 - shared hosting server used by Grey Tide Collective and, separately, by DUSKWIRE
+greytide-collective[.]test - Grey Tide's announcement site

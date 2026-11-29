@@ -1,0 +1,51 @@
+NOTIONAL TEST DOCUMENT - All actors, organizations, malware, vulnerabilities and indicators in this report are fictional and were created to test the STIX Generator.
+
+Incident Report: KILNLOCK Ransomware Deployment at a Regional Health Network
+
+Corvane Intelligence Group - Incident Response Practice
+Published: 2026-06-04
+
+OVERVIEW
+
+In April 2026, Corvane's incident response team was engaged by Ashgrove Regional Health, a hospital network in Canada, after ransomware encrypted servers across its clinical and administrative environments. The ransomware was KILNLOCK, a ransomware family offered as a service by the financially motivated group VELVET MOTH. Based on the tools and procedures observed, we attribute the intrusion itself to HOLLOW FINCH, an affiliate of VELVET MOTH that has deployed KILNLOCK against at least five healthcare organizations since late 2025.
+
+VELVET MOTH develops KILNLOCK and runs the data leak site where stolen files are published; HOLLOW FINCH carries out the intrusions and deploys the ransomware. Both groups are financially motivated.
+
+TIMELINE
+
+Day 0, 02:14 UTC - HOLLOW FINCH logged into Ashgrove's remote access VPN using valid credentials belonging to a contractor account (T1078, Valid Accounts). We assess the credentials were bought from an initial access broker; the contractor account did not have multi-factor authentication enabled.
+
+Ashgrove's VPN appliance was running a version vulnerable to CVE-2099-30871. We found no evidence that this vulnerability was exploited. The actor authenticated normally, and the appliance logs show no signs of exploitation.
+
+Day 0, 02:40 UTC - The actor ran Advanced IP Scanner to map the internal network (T1046, Network Service Discovery).
+
+Day 0, 03:05 UTC - The actor installed AnyDesk on two servers to maintain remote access (T1219, Remote Access Software).
+
+Day 1 - The actor used PowerShell to disable endpoint protection on several servers (T1562.001, Disable or Modify Tools) and dumped credentials from the memory of a domain controller (T1003.001, LSASS Memory).
+
+Day 2 - The actor staged roughly 180 GB of patient scheduling data and finance records, then exfiltrated it to cloud storage using rclone (T1567.002, Exfiltration to Cloud Storage).
+
+Day 3, 04:30 UTC - The actor deployed the EMBERDROP loader to 214 hosts through a malicious Group Policy object (T1484.001). EMBERDROP retrieved the KILNLOCK payload from 192.0.2.88 and executed it. KILNLOCK encrypted files and deleted volume shadow copies (T1490, Inhibit System Recovery), then dropped a ransom note directing the victim to VELVET MOTH's leak site at velvetmoth7xq2kfj4.onion.
+
+MALWARE
+
+EMBERDROP is a small loader written in Go. It has been used exclusively by HOLLOW FINCH in our caseload, and in this intrusion it downloaded KILNLOCK from hxxp://192.0.2.88/upd/kl.bin.
+
+KILNLOCK is a ransomware family that encrypts files with a combination of ChaCha20 and RSA-4096. The version recovered at Ashgrove (internal version string "3.1") also contacts 198.51.100.203 to report victim statistics to VELVET MOTH.
+
+INFRASTRUCTURE
+
+192.0.2.88 - staging server hosting the KILNLOCK payload; contacted by EMBERDROP.
+198.51.100.203 - KILNLOCK telemetry server operated by VELVET MOTH.
+198.51.100.140 - AnyDesk relay address observed in connection logs. This address belongs to the remote access software's own relay network and is NOT attacker infrastructure; do not block it.
+
+IMPACT
+
+Ashgrove diverted ambulances for 36 hours and returned to paper records for nine days. No ransom was paid. VELVET MOTH published a sample of the stolen data on its leak site eleven days after encryption.
+
+INDICATORS OF COMPROMISE
+
+192.0.2.88
+hxxp://192.0.2.88/upd/kl.bin
+198.51.100.203
+velvetmoth7xq2kfj4[.]onion

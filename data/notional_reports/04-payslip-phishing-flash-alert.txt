@@ -1,0 +1,44 @@
+NOTIONAL TEST DOCUMENT - All actors, organizations, malware, vulnerabilities and indicators in this report are fictional and were created to test the STIX Generator.
+
+FLASH ALERT FA-2026-0917
+Credential Phishing Infrastructure Impersonating a Payroll Provider
+
+Issued by: Oriel National CSIRT
+Date: 2026-09-17
+TLP:CLEAR
+
+SUMMARY
+
+Oriel National CSIRT is aware of an active phishing campaign that impersonates PayBridge, a payroll provider used by many small and medium businesses. Emails claim that the recipient's payslip is ready and link to a fake PayBridge login page. Credentials entered on the page are sent to the attacker. The phishing pages are built with PAYSLIP-PRO, a phishing kit sold on criminal forums.
+
+The campaign has been active since 2026-09-08. We have not attributed it to a known actor.
+
+TECHNIQUES
+
+- T1566.002 Spearphishing Link: emails link directly to the credential harvesting pages.
+- T1056.003 Web Portal Capture: the PAYSLIP-PRO kit captures usernames, passwords and one-time codes.
+- T1557 Adversary-in-the-Middle: the kit relays one-time codes to the real PayBridge site in real time, which defeats SMS-based multi-factor authentication.
+
+INDICATORS
+
+Type     | Indicator                                         | Notes
+---------|---------------------------------------------------|-----------------------------------------
+Domain   | paybridge-payslips[.]example                      | Phishing landing page
+Domain   | secure-paybridge(.)test                           | Phishing landing page
+URL      | hxxps://paybridge-payslips[.]example/login/v3/    | Credential harvesting page
+URL      | hxxps://secure-paybridge(.)test/auth?ref=payslip  | Credential harvesting page
+IPv4     | 203.0.113.66                                      | Hosts both phishing domains
+IPv4     | 198.51.100.77                                     | Receives harvested credentials
+IPv6     | 2001:db8:77[:]:12                                 | Receives harvested credentials (IPv6)
+Domain   | collect.paybridge-payslips[.]example              | Exfiltration endpoint used by the kit
+
+NOT MALICIOUS - DO NOT BLOCK
+
+Type     | Indicator                                         | Notes
+---------|---------------------------------------------------|-----------------------------------------
+IPv4     | 192.0.2.10                                        | Sinkhole operated by researchers; appears in kit config after takedown
+Domain   | paybridge.example                                 | The legitimate PayBridge site
+
+RECOMMENDED ACTIONS
+
+Block the malicious indicators above at email gateways and web proxies. Reset credentials for any user who entered them on a phishing page. Prefer phishing-resistant multi-factor authentication.
