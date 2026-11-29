@@ -47,7 +47,7 @@ ObservableType = Literal[
 RELATIONSHIP_VERBS: list[str] = sorted({rel for (src, rel) in ALLOWED if src != "indicator"} | COMMON)
 
 # Fields the model must never populate: they are computed by the pipeline after the fact.
-PIPELINE_ONLY_FIELDS = {"grounding_status", "verdict"}
+PIPELINE_ONLY_FIELDS = {"grounding_status", "verdict", "original_relationship_type"}
 
 
 class GroundedFields(BaseModel):
@@ -93,6 +93,10 @@ class ExtractedRelationship(GroundedFields):
     verdict: Literal["", "supported", "downgraded"] = Field(
         default="",
         description="Set by the verification pass — do not populate this yourself.",
+    )
+    original_relationship_type: str = Field(
+        default="",
+        description="Set by the verification pass when it downgrades the verb: the verb originally proposed.",
     )
 
 
