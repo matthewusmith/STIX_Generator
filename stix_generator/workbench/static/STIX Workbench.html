@@ -4061,6 +4061,16 @@ class Component extends DCLogic {
   rels() { return this.ir().relationships || []; }
   items() { return [...this.entities(), ...this.observables()]; }
 
+  // Review progress over everything that can be marked: entities and observables (keep or
+  // drop) and relationships (keep, keyed "rel<index>"). Only marks on things that still
+  // exist count, so a stale mark (a deleted or merged item) can't push it past the total.
+  reviewProgress() {
+    const v = this.state.verdicts;
+    const items = this.items(), rels = this.rels();
+    const done = items.filter(x => v[x.local_id]).length + rels.filter((_, i) => v["rel" + i]).length;
+    return { done, total: items.length + rels.length };
+  }
+
   itemById(id) { return this.items().find(x => x.local_id === id); }
   labelOf(item) { return item ? (item.name || item.value) : "?"; }
   typeOf(item) { return item ? (item.type || item.observable_type) : "unknown"; }
@@ -4317,7 +4327,8 @@ class Component extends DCLogic {
     const fitted = this.fittedWidths();
 
     const keptCount = this.items().filter(x => this.state.verdicts[x.local_id] !== "drop").length;
-    const reviewed = Object.keys(this.state.verdicts).length;
+    const progress = this.reviewProgress();
+    const reviewedText = progress.done + " / " + progress.total + " reviewed";
     const editCount = Object.keys(this.state.edited).length;
 
     const curType = cur ? this.typeOf(cur) : "tool";
@@ -4389,7 +4400,7 @@ class Component extends DCLogic {
           { k: "verifier", v: runVerifier ? "on" : "off", color: runVerifier ? "#6fe3a4" : "#d8a24e" }]),
         { k: "gold", v: info && info.golden_exists ? "saved" : "none", color: info && info.golden_exists ? "#6fe3a4" : "#9ba09a" }
       ],
-      reviewedLabel: reviewed + " / " + this.items().length + " reviewed",
+      reviewedLabel: reviewedText,
       dirtyLabel: this.state.serverStale ? "server out of date: restart it (Ctrl+C, then start it again)"
         : this.state.saveError ? "save failed: " + this.state.saveError
         : this.state.goldenPath ? "gold written to " + this.state.goldenPath
@@ -4702,7 +4713,7 @@ class Component extends DCLogic {
       uploadError: this.state.uploadError || "",
       goldenNote: this.state.goldenPath ? "written to " + this.state.goldenPath : "",
       runs: this.state.api ? apiRuns : [
-        { name: runStem, state: "reviewing", stateColor: "#6fe3a4", caption: reviewed + " / " + this.items().length + " reviewed", score: unverified ? unverified + " unverified" : "grounded", scoreColor: "#c9a86a", bg: "rgba(111,227,164,.07)", progress: "", go: () => {} },
+        { name: runStem, state: "reviewing", stateColor: "#6fe3a4", caption: reviewedText, score: unverified ? unverified + " unverified" : "grounded", scoreColor: "#c9a86a", bg: "rgba(111,227,164,.07)", progress: "", go: () => {} },
         ...(this.state.queued ? [{ name: "lazarus-supply-chain-2026.pdf", state: "pass B", stateColor: "#d8a24e", caption: "relationships · cached=18,204", score: "", scoreColor: "#7d837c", bg: "transparent", progress: "72%", go: () => {} }] : []),
         { name: "salt-typhoon-telecom-intrusions.pdf", state: "invalid", stateColor: "#e8705f", caption: "2 schema errors · 31e 12o 38r", score: "F1 0.79", scoreColor: "#9ba09a", bg: "transparent", progress: "", go: () => {} },
         { name: "apt41-crimeware-overlap.pdf", state: "truncated", stateColor: "#e8705f", caption: "max_tokens ×3 — needs chunking", score: "", scoreColor: "#7d837c", bg: "transparent", progress: "", go: () => {} },
