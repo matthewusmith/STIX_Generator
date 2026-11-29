@@ -111,7 +111,7 @@ an `indicator` with a STIX pattern, joined by `indicator --based-on--> observabl
 identity is set as `created_by_ref` on every SDO/SRO.
 
 Typed properties that take a STIX open vocabulary (`roles`, `sophistication`, `primary_motivation`,
-`malware_types`, `tool_types`, `infrastructure_types`, `identity_class`, `sectors`) are normalized against
+`resource_level`, `malware_types`, `tool_types`, `infrastructure_types`, `identity_class`, `sectors`) are normalized against
 the spec lists in `stix_generator/stix/vocab.py`; values that don't map are moved into the object's
 description as "Reported <property>: ..." with a build warning. Relationships are checked against the
 spec's allowed (source, verb, target) pairings in `stix_generator/stix/relationships.py` and rewritten

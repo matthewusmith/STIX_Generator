@@ -13,6 +13,7 @@ THREAT_ACTOR_ROLE = [
     "agent", "director", "independent", "infrastructure-architect",
     "infrastructure-operator", "malware-author", "sponsor",
 ]
+ATTACK_RESOURCE_LEVEL = ["individual", "club", "contest", "team", "organization", "government"]
 THREAT_ACTOR_SOPHISTICATION = ["none", "minimal", "intermediate", "advanced", "expert", "innovator", "strategic"]
 ATTACK_MOTIVATION = [
     "accidental", "coercion", "dominance", "ideology", "notoriety", "organizational-gain",
@@ -49,6 +50,7 @@ PROPERTY_VOCABS: dict[str, tuple[str, list[str]]] = {
     "roles": ("threat-actor-role-ov", THREAT_ACTOR_ROLE),
     "sophistication": ("threat-actor-sophistication-ov", THREAT_ACTOR_SOPHISTICATION),
     "primary_motivation": ("attack-motivation-ov", ATTACK_MOTIVATION),
+    "resource_level": ("attack-resource-level-ov", ATTACK_RESOURCE_LEVEL),
     "malware_types": ("malware-type-ov", MALWARE_TYPE),
     "tool_types": ("tool-type-ov", TOOL_TYPE),
     "infrastructure_types": ("infrastructure-type-ov", INFRASTRUCTURE_TYPE),

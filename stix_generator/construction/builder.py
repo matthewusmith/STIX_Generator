@@ -115,6 +115,20 @@ def _build_entity(entity, warnings: list[str], created_by_ref: str):
             _apply_vocab(kwargs, props, key, warnings, label)
         return stix2.ThreatActor(**kwargs)
 
+    if entity.type == "intrusion-set":
+        kwargs = dict(common, id=stable_id("intrusion-set", entity.name))
+        for key in ("resource_level", "primary_motivation"):
+            _apply_vocab(kwargs, props, key, warnings, label)
+        goals = props.get("goals")
+        if isinstance(goals, str) and goals.strip():
+            goals = [goals]
+        if isinstance(goals, list) and any(isinstance(g, str) and g.strip() for g in goals):
+            kwargs["goals"] = [g for g in goals if isinstance(g, str) and g.strip()]
+        first_seen = _parse_datetime(props.get("first_seen", ""))
+        if first_seen:
+            kwargs["first_seen"] = first_seen
+        return stix2.IntrusionSet(**kwargs)
+
     if entity.type == "identity":
         tmp: dict = {"description": common["description"]}
         _apply_vocab(tmp, props, "identity_class", warnings, label)

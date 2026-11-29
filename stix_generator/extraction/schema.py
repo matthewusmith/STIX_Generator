@@ -23,6 +23,7 @@ from stix_generator.stix.relationships import ALLOWED, COMMON
 
 EntityType = Literal[
     "threat-actor",
+    "intrusion-set",
     "identity",
     "malware",
     "tool",
