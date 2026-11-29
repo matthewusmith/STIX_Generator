@@ -2892,7 +2892,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#6fe3a4}
 <div onClick="{{ openCfg }}" style="font-size:calc(11.5px * var(--ts, 1));color:#6fe3a4;border:1px solid rgba(111,227,164,.4);padding:2px 7px;cursor:pointer" style-hover="background:rgba(111,227,164,.12)">+ report</div>
 </div>
 <div style="padding:10px 10px 0;flex:none">
-<div onClick="{{ openCfg }}" style="border:1px dashed {{ cfgDash }};padding:11px;text-align:center;cursor:pointer" style-hover="border-color:#6fe3a4">
+<div onClick="{{ openCfg }}" onDragOver="{{ dragOverBox }}" onDragLeave="{{ dragLeaveBox }}" onDrop="{{ dropOnBox }}" style="border:1px dashed {{ cfgDash }};background:{{ dropBg }};padding:11px;text-align:center;cursor:pointer" style-hover="border-color:#6fe3a4">
 <div style="font-size:calc(11.5px * var(--ts, 1));color:#9ba09a">drop .pdf / .txt / .md</div></div>
 <sc-if value="{{ uploadError }}" hint-placeholder-val="{{ true }}">
 <div style="margin-top:7px;padding:7px 9px;border-left:2px solid #e8705f;background:rgba(232,112,95,.08);font-size:calc(11px * var(--ts, 1));line-height:1.55;color:#e8705f">{{ uploadError }}</div>
@@ -3483,6 +3483,7 @@ class Component extends DCLogic {
     ir: null, loading: true, source: IR_PATH,
     sel: { kind: "entity", id: "TA1" }, tab: "list", filter: "all",
     verdicts: {}, edited: {}, selectionText: "", cfg: false, critic: false, verifier: true,
+    pendingFile: null, dragOver: false,
     nextId: 1, queued: 0, undoStack: [],
     widths: loadPaneWidths(), resizing: ""
   };
@@ -3490,6 +3491,18 @@ class Component extends DCLogic {
   componentDidMount() {
     this.onWindowResize = () => this.forceUpdate();
     window.addEventListener("resize", this.onWindowResize);
+    // A file dropped anywhere but the drop box would make the browser open it in place of
+    // the Workbench, losing whatever is on screen. The drop box handles its own events
+    // first (and marks them handled), so these only catch misses.
+    const hasFiles = e => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+    this.onWindowDragOver = e => {
+      if (!hasFiles(e) || e.defaultPrevented) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    this.onWindowDrop = e => { if (hasFiles(e) && !e.defaultPrevented) e.preventDefault(); };
+    window.addEventListener("dragover", this.onWindowDragOver);
+    window.addEventListener("drop", this.onWindowDrop);
     fetch("/api/health")
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(h => {
@@ -3505,6 +3518,8 @@ class Component extends DCLogic {
   componentWillUnmount() {
     if (this.poll) clearInterval(this.poll);
     if (this.onWindowResize) window.removeEventListener("resize", this.onWindowResize);
+    if (this.onWindowDragOver) window.removeEventListener("dragover", this.onWindowDragOver);
+    if (this.onWindowDrop) window.removeEventListener("drop", this.onWindowDrop);
     if (this.endResize) this.endResize();
   }
 
@@ -3685,7 +3700,7 @@ class Component extends DCLogic {
       fd.append("critic", this.state.critic ? "true" : "false");
       fd.append("verifier", this.state.verifier ? "true" : "false");
     }
-    this.setState({ cfg: false, uploadError: "" });
+    this.setState({ cfg: false, uploadError: "", pendingFile: null });
     fetch(manual ? "/api/runs/manual" : "/api/runs", { method: "POST", body: fd })
       .then(async r => {
         const body = await r.json().catch(() => ({}));
@@ -4696,15 +4711,43 @@ class Component extends DCLogic {
       ],
 
       cfgOpen: this.state.cfg,
-      cfgDash: this.state.cfg ? "#6fe3a4" : "rgba(255,255,255,.16)",
+      cfgDash: this.state.cfg || this.state.dragOver ? "#6fe3a4" : "rgba(255,255,255,.16)",
+      dropBg: this.state.dragOver ? "rgba(111,227,164,.10)" : "transparent",
       openCfg: () => this.setState({ cfg: true }),
-      closeCfg: () => this.setState({ cfg: false }),
+      closeCfg: () => this.setState({ cfg: false, pendingFile: null }),
+      dragOverBox: e => {
+        e.preventDefault();  // required for the browser to allow a drop here
+        e.dataTransfer.dropEffect = "copy";
+        if (!this.state.dragOver) this.setState({ dragOver: true });
+      },
+      dragLeaveBox: e => {
+        // dragleave also fires when the pointer moves onto the label inside the box.
+        if (!e.currentTarget.contains(e.relatedTarget)) this.setState({ dragOver: false });
+      },
+      dropOnBox: e => {
+        e.preventDefault();
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        this.setState({ dragOver: false });
+        if (!file) return;
+        const ext = (file.name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
+        if (![".pdf", ".txt", ".md"].includes(ext)) {
+          this.setState({ uploadError: `Unsupported report format: ${ext || "(none)"} — use .pdf, .txt or .md` });
+          return;
+        }
+        // Open the run config with the file ready rather than starting at once, so the
+        // settings (and any API spend) are confirmed before the run starts.
+        this.setState({ cfg: true, uploadError: "", pendingFile: this.state.api ? file : null });
+      },
       queueRun: () => {
-        if (this.state.api) { const el = document.getElementById("report-input"); if (el) el.click(); }
+        if (this.state.api && this.state.pendingFile) this.uploadReport(this.state.pendingFile);
+        else if (this.state.api) { const el = document.getElementById("report-input"); if (el) el.click(); }
         else this.setState({ cfg: false, queued: 1 });
       },
-      queueLabel: this.state.api ? "choose report…" : "queue run",
-      pendingName: this.state.api ? "no file chosen" : "lazarus-supply-chain-2026.pdf",
+      queueLabel: !this.state.api ? "queue run"
+        : this.state.pendingFile ? (this.state.manualMode ? "open report" : "start run")
+        : "choose report…",
+      pendingName: !this.state.api ? "lazarus-supply-chain-2026.pdf"
+        : this.state.pendingFile ? this.state.pendingFile.name : "no file chosen",
       toggleCritic: () => this.setState(s => ({ critic: !s.critic })),
       toggleVerifier: () => this.setState(s => ({ verifier: !s.verifier })),
       criticFill: this.state.critic ? "#6fe3a4" : "transparent",
