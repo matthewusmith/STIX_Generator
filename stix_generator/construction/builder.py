@@ -19,6 +19,7 @@ Design notes:
   the ingest, and carries the source document's title/date/URL when the extractor found them.
 """
 
+import ipaddress
 import re
 import uuid
 from datetime import datetime, timezone
@@ -102,12 +103,32 @@ def _apply_vocab(kwargs: dict, props: dict, prop: str, warnings: list[str], labe
         kwargs["description"] = f"{kwargs.get('description', '')} Reported {pretty}: {', '.join(rejected)}.".strip()
 
 
+CVE_NAME_RE = re.compile(r"^CVE-\d{4}-\d{4,}$", re.I)
+
+
+def is_empty(extraction: ExtractionResult) -> bool:
+    """Nothing to build: no entities and no observables. A STIX report must reference at
+    least one object, so an empty extraction can't produce a bundle, and that's a state
+    ("nothing extracted yet"), not an error."""
+    return not extraction.entities and not extraction.observables
+
+
+# SDO types that define an `aliases` property in STIX 2.1.
+TYPES_WITH_ALIASES = {"campaign", "infrastructure", "intrusion-set", "malware", "threat-actor", "tool"}
+
+
 def _build_entity(entity, warnings: list[str], created_by_ref: str):
     props = entity.properties or {}
     label = f"{entity.type} '{entity.name}' ({entity.local_id})"
     common = {"name": entity.name, "description": entity.description, "created_by_ref": created_by_ref}
     if entity.aliases:
-        common["aliases"] = entity.aliases
+        if entity.type in TYPES_WITH_ALIASES:
+            common["aliases"] = entity.aliases
+        else:
+            # STIX 2.1 has no aliases property on this type (e.g. vulnerability, identity), and
+            # the library rejects the whole bundle if one is set. Keep the names in prose.
+            note = f"Also known as: {', '.join(entity.aliases)}."
+            common["description"] = f"{entity.description} {note}".strip()
 
     if entity.type == "threat-actor":
         kwargs = dict(common, id=stable_id("threat-actor", entity.name))
@@ -156,7 +177,7 @@ def _build_entity(entity, warnings: list[str], created_by_ref: str):
         return stix2.Infrastructure(**kwargs)
 
     if entity.type == "vulnerability":
-        cve_id = props.get("cve_id")
+        cve_id = props.get("cve_id") or (entity.name.strip().upper() if CVE_NAME_RE.match(entity.name.strip()) else None)
         # Key on the CVE when there is one: it is the real-world identity of the vuln,
         # and two reports naming it slightly differently should still collapse to one object.
         kwargs = dict(common, id=stable_id("vulnerability", cve_id or entity.name))
@@ -203,6 +224,29 @@ def _build_entity(entity, warnings: list[str], created_by_ref: str):
     return None
 
 
+_DOMAIN_RE = re.compile(r"^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$", re.I)
+
+
+def _value_matches_type(observable_type: str, value: str) -> bool:
+    """Loose sanity check that a value is plausibly of its declared observable type."""
+    if observable_type in ("ipv4-addr", "ipv6-addr"):
+        try:
+            net = ipaddress.ip_network(value, strict=False)
+        except ValueError:
+            return False
+        return net.version == (4 if observable_type == "ipv4-addr" else 6)
+    if observable_type == "domain-name":
+        return bool(_DOMAIN_RE.match(value))
+    if observable_type == "url":
+        # Either a scheme ("https://host...") or, for scheme-less report text, a host
+        # followed by a path ("host/path"). A bare host is a domain-name, not a URL.
+        has_scheme = "://" in value
+        rest = value.split("://", 1)[1] if has_scheme else value
+        host = rest.split("/", 1)[0]
+        return bool(host) and (has_scheme or "/" in rest)
+    return True
+
+
 def _build_observable(
     observable: ExtractedObservable,
     warnings: list[str],
@@ -217,6 +261,13 @@ def _build_observable(
         return None
 
     value = observable.value.strip()
+    if not _value_matches_type(observable.observable_type, value):
+        # Still emitted (the analyst may know better), but flagged: a domain filed as an
+        # IPv4 address produces an indicator pattern that will never match anything.
+        warnings.append(
+            f"Observable '{value}' ({observable.local_id}) doesn't look like a valid "
+            f"{observable.observable_type} value; check its type."
+        )
     if observable.observable_type == "url" and "://" not in value:
         # url:value must be a valid URI, which requires a scheme. Reports routinely give
         # scheme-less paths ("evil.example/x"); assume http:// rather than drop the IOC,
