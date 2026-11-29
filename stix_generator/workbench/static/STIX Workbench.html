@@ -2892,7 +2892,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#6fe3a4}
 <div onClick="{{ openCfg }}" style="font-size:calc(11.5px * var(--ts, 1));color:#6fe3a4;border:1px solid rgba(111,227,164,.4);padding:2px 7px;cursor:pointer" style-hover="background:rgba(111,227,164,.12)">+ report</div>
 </div>
 <div style="padding:10px 10px 0;flex:none">
-<div onClick="{{ openCfg }}" style="border:1px dashed {{ cfgDash }};padding:11px;text-align:center;cursor:pointer" style-hover="border-color:#6fe3a4">
+<div onClick="{{ openCfg }}" onDragOver="{{ dragOverBox }}" onDragLeave="{{ dragLeaveBox }}" onDrop="{{ dropOnBox }}" style="border:1px dashed {{ cfgDash }};background:{{ dropBg }};padding:11px;text-align:center;cursor:pointer" style-hover="border-color:#6fe3a4">
 <div style="font-size:calc(11.5px * var(--ts, 1));color:#9ba09a">drop .pdf / .txt / .md</div></div>
 <sc-if value="{{ uploadError }}" hint-placeholder-val="{{ true }}">
 <div style="margin-top:7px;padding:7px 9px;border-left:2px solid #e8705f;background:rgba(232,112,95,.08);font-size:calc(11px * var(--ts, 1));line-height:1.55;color:#e8705f">{{ uploadError }}</div>
@@ -3483,6 +3483,7 @@ class Component extends DCLogic {
     ir: null, loading: true, source: IR_PATH,
     sel: { kind: "entity", id: "TA1" }, tab: "list", filter: "all",
     verdicts: {}, edited: {}, selectionText: "", cfg: false, critic: false, verifier: true,
+    pendingFile: null, dragOver: false,
     nextId: 1, queued: 0, undoStack: [],
     widths: loadPaneWidths(), resizing: ""
   };
@@ -3490,6 +3491,18 @@ class Component extends DCLogic {
   componentDidMount() {
     this.onWindowResize = () => this.forceUpdate();
     window.addEventListener("resize", this.onWindowResize);
+    // A file dropped anywhere but the drop box would make the browser open it in place of
+    // the Workbench, losing whatever is on screen. The drop box handles its own events
+    // first (and marks them handled), so these only catch misses.
+    const hasFiles = e => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+    this.onWindowDragOver = e => {
+      if (!hasFiles(e) || e.defaultPrevented) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    this.onWindowDrop = e => { if (hasFiles(e) && !e.defaultPrevented) e.preventDefault(); };
+    window.addEventListener("dragover", this.onWindowDragOver);
+    window.addEventListener("drop", this.onWindowDrop);
     fetch("/api/health")
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(h => {
@@ -3505,6 +3518,8 @@ class Component extends DCLogic {
   componentWillUnmount() {
     if (this.poll) clearInterval(this.poll);
     if (this.onWindowResize) window.removeEventListener("resize", this.onWindowResize);
+    if (this.onWindowDragOver) window.removeEventListener("dragover", this.onWindowDragOver);
+    if (this.onWindowDrop) window.removeEventListener("drop", this.onWindowDrop);
     if (this.endResize) this.endResize();
   }
 
@@ -3685,7 +3700,7 @@ class Component extends DCLogic {
       fd.append("critic", this.state.critic ? "true" : "false");
       fd.append("verifier", this.state.verifier ? "true" : "false");
     }
-    this.setState({ cfg: false, uploadError: "" });
+    this.setState({ cfg: false, uploadError: "", pendingFile: null });
     fetch(manual ? "/api/runs/manual" : "/api/runs", { method: "POST", body: fd })
       .then(async r => {
         const body = await r.json().catch(() => ({}));
@@ -4046,6 +4061,16 @@ class Component extends DCLogic {
   rels() { return this.ir().relationships || []; }
   items() { return [...this.entities(), ...this.observables()]; }
 
+  // Review progress over everything that can be marked: entities and observables (keep or
+  // drop) and relationships (keep, keyed "rel<index>"). Only marks on things that still
+  // exist count, so a stale mark (a deleted or merged item) can't push it past the total.
+  reviewProgress() {
+    const v = this.state.verdicts;
+    const items = this.items(), rels = this.rels();
+    const done = items.filter(x => v[x.local_id]).length + rels.filter((_, i) => v["rel" + i]).length;
+    return { done, total: items.length + rels.length };
+  }
+
   itemById(id) { return this.items().find(x => x.local_id === id); }
   labelOf(item) { return item ? (item.name || item.value) : "?"; }
   typeOf(item) { return item ? (item.type || item.observable_type) : "unknown"; }
@@ -4139,8 +4164,9 @@ class Component extends DCLogic {
 
   addRel() {
     const items = this.items();
-    const first = items[0], second = items[1] || items[0];
-    if (!first) return;
+    // Needs two different items: a relationship from an item to itself is never valid.
+    const first = items[0], second = items[1];
+    if (!first || !second) return;
     const idx = this.rels().length;
     this.mutate(ir => {
       ir.relationships = ir.relationships || [];
@@ -4239,7 +4265,10 @@ class Component extends DCLogic {
         go: () => this.setState({ sel: { kind: "rel", id: i } })
       };
     });
-    if (relRows.length) groups.push({ label: "RELATIONSHIPS", color: "#6fe3a4", count: rels.length, rows: relRows });
+    // Shown whenever there's something to link, even with no relationships yet or with a
+    // filter that hides them all, so its "+ add" button is always reachable.
+    if (relRows.length || this.items().length >= 2)
+      groups.push({ label: "RELATIONSHIPS", color: "#6fe3a4", count: rels.length, rows: relRows });
 
     const linksFor = id => rels.map((r, i) => ({ r, i }))
       .filter(({ r }) => r.source_local_id === id || r.target_local_id === id)
@@ -4302,7 +4331,8 @@ class Component extends DCLogic {
     const fitted = this.fittedWidths();
 
     const keptCount = this.items().filter(x => this.state.verdicts[x.local_id] !== "drop").length;
-    const reviewed = Object.keys(this.state.verdicts).length;
+    const progress = this.reviewProgress();
+    const reviewedText = progress.done + " / " + progress.total + " reviewed";
     const editCount = Object.keys(this.state.edited).length;
 
     const curType = cur ? this.typeOf(cur) : "tool";
@@ -4374,7 +4404,7 @@ class Component extends DCLogic {
           { k: "verifier", v: runVerifier ? "on" : "off", color: runVerifier ? "#6fe3a4" : "#d8a24e" }]),
         { k: "gold", v: info && info.golden_exists ? "saved" : "none", color: info && info.golden_exists ? "#6fe3a4" : "#9ba09a" }
       ],
-      reviewedLabel: reviewed + " / " + this.items().length + " reviewed",
+      reviewedLabel: reviewedText,
       dirtyLabel: this.state.serverStale ? "server out of date: restart it (Ctrl+C, then start it again)"
         : this.state.saveError ? "save failed: " + this.state.saveError
         : this.state.goldenPath ? "gold written to " + this.state.goldenPath
@@ -4446,18 +4476,6 @@ class Component extends DCLogic {
         const key = g.label === "OBSERVABLES" ? "observable" : (g.label === "RELATIONSHIPS" ? "relationship" : g.label.toLowerCase());
         return { ...g, hint: g.label.toLowerCase() + ": " + (TYPE_HINTS[key] || ""), isRel: g.label === "RELATIONSHIPS", add: () => this.addRel() };
       }),
-      addRelationship: () => {
-        const first = this.items()[0], second = this.items()[1] || first;
-        if (!first) return;
-        const idx = rels.length;
-        this.mutate(i2 => { i2.relationships = i2.relationships || []; i2.relationships.push({
-          source_local_id: first.local_id, relationship_type: "related-to", target_local_id: second.local_id,
-          description: "", evidence_quote: "", grounding_status: "unverified", verdict: ""
-        }); });
-        this.setState({ sel: { kind: "rel", id: idx }, tab: "list" });
-        this.touch("rel" + idx);
-      },
-
       mapW: mapWidth + "px", mapH: mapH + "px",
       mapCols: shown.map(i => ({ label: COLS[i].label, left: colX[i] + "px" })),
       mapNodes, mapEdges,
@@ -4531,7 +4549,10 @@ class Component extends DCLogic {
       mergeInto: e => {
         const into = e.target.value;
         if (!into || !cur) return;
-        this.mergeItems(cur.local_id, into);
+        const from = cur.local_id;
+        // Same snapshot-and-undo path as a delete (and as a merge applied from the review).
+        this.deleteWithUndo(`'${this.nameOf(from)}' into '${this.nameOf(into)}'`,
+                            () => this.mergeItems(from, into), { verb: "Merged" });
       },
 
       r_index: sel.kind === "rel" ? sel.id : 0,
@@ -4687,7 +4708,7 @@ class Component extends DCLogic {
       uploadError: this.state.uploadError || "",
       goldenNote: this.state.goldenPath ? "written to " + this.state.goldenPath : "",
       runs: this.state.api ? apiRuns : [
-        { name: runStem, state: "reviewing", stateColor: "#6fe3a4", caption: reviewed + " / " + this.items().length + " reviewed", score: unverified ? unverified + " unverified" : "grounded", scoreColor: "#c9a86a", bg: "rgba(111,227,164,.07)", progress: "", go: () => {} },
+        { name: runStem, state: "reviewing", stateColor: "#6fe3a4", caption: reviewedText, score: unverified ? unverified + " unverified" : "grounded", scoreColor: "#c9a86a", bg: "rgba(111,227,164,.07)", progress: "", go: () => {} },
         ...(this.state.queued ? [{ name: "lazarus-supply-chain-2026.pdf", state: "pass B", stateColor: "#d8a24e", caption: "relationships · cached=18,204", score: "", scoreColor: "#7d837c", bg: "transparent", progress: "72%", go: () => {} }] : []),
         { name: "salt-typhoon-telecom-intrusions.pdf", state: "invalid", stateColor: "#e8705f", caption: "2 schema errors · 31e 12o 38r", score: "F1 0.79", scoreColor: "#9ba09a", bg: "transparent", progress: "", go: () => {} },
         { name: "apt41-crimeware-overlap.pdf", state: "truncated", stateColor: "#e8705f", caption: "max_tokens ×3 — needs chunking", score: "", scoreColor: "#7d837c", bg: "transparent", progress: "", go: () => {} },
@@ -4696,15 +4717,43 @@ class Component extends DCLogic {
       ],
 
       cfgOpen: this.state.cfg,
-      cfgDash: this.state.cfg ? "#6fe3a4" : "rgba(255,255,255,.16)",
+      cfgDash: this.state.cfg || this.state.dragOver ? "#6fe3a4" : "rgba(255,255,255,.16)",
+      dropBg: this.state.dragOver ? "rgba(111,227,164,.10)" : "transparent",
       openCfg: () => this.setState({ cfg: true }),
-      closeCfg: () => this.setState({ cfg: false }),
+      closeCfg: () => this.setState({ cfg: false, pendingFile: null }),
+      dragOverBox: e => {
+        e.preventDefault();  // required for the browser to allow a drop here
+        e.dataTransfer.dropEffect = "copy";
+        if (!this.state.dragOver) this.setState({ dragOver: true });
+      },
+      dragLeaveBox: e => {
+        // dragleave also fires when the pointer moves onto the label inside the box.
+        if (!e.currentTarget.contains(e.relatedTarget)) this.setState({ dragOver: false });
+      },
+      dropOnBox: e => {
+        e.preventDefault();
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        this.setState({ dragOver: false });
+        if (!file) return;
+        const ext = (file.name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
+        if (![".pdf", ".txt", ".md"].includes(ext)) {
+          this.setState({ uploadError: `Unsupported report format: ${ext || "(none)"} — use .pdf, .txt or .md` });
+          return;
+        }
+        // Open the run config with the file ready rather than starting at once, so the
+        // settings (and any API spend) are confirmed before the run starts.
+        this.setState({ cfg: true, uploadError: "", pendingFile: this.state.api ? file : null });
+      },
       queueRun: () => {
-        if (this.state.api) { const el = document.getElementById("report-input"); if (el) el.click(); }
+        if (this.state.api && this.state.pendingFile) this.uploadReport(this.state.pendingFile);
+        else if (this.state.api) { const el = document.getElementById("report-input"); if (el) el.click(); }
         else this.setState({ cfg: false, queued: 1 });
       },
-      queueLabel: this.state.api ? "choose report…" : "queue run",
-      pendingName: this.state.api ? "no file chosen" : "lazarus-supply-chain-2026.pdf",
+      queueLabel: !this.state.api ? "queue run"
+        : this.state.pendingFile ? (this.state.manualMode ? "open report" : "start run")
+        : "choose report…",
+      pendingName: !this.state.api ? "lazarus-supply-chain-2026.pdf"
+        : this.state.pendingFile ? this.state.pendingFile.name : "no file chosen",
       toggleCritic: () => this.setState(s => ({ critic: !s.critic })),
       toggleVerifier: () => this.setState(s => ({ verifier: !s.verifier })),
       criticFill: this.state.critic ? "#6fe3a4" : "transparent",

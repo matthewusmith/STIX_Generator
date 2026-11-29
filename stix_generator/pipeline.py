@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 
 from stix_generator.cli_common import add_extraction_args, print_extraction_warnings
 from stix_generator.construction.builder import build_bundle
-from stix_generator.extraction.extractor import DEFAULT_MODEL, extract
+from stix_generator.extraction.extractor import default_model, extract
 from stix_generator.ingestion.loader import load_report
 from stix_generator.validation.validator import validate_bundle
 
@@ -22,10 +22,11 @@ from stix_generator.validation.validator import validate_bundle
 def run(
     report_path: Path,
     output_path: Path,
-    model: str = DEFAULT_MODEL,
+    model: str | None = None,
     enable_critic: bool = False,
     enable_verifier: bool = True,
 ) -> None:
+    model = model or default_model()
     print(f"[1/4] Loading report: {report_path}")
     report_text = load_report(report_path)
     print(f"      {len(report_text):,} characters loaded")

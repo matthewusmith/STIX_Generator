@@ -37,7 +37,7 @@ from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
 from stix_generator.construction.builder import build_bundle, is_empty
-from stix_generator.extraction.extractor import DEFAULT_MODEL, RefusalError, extract
+from stix_generator.extraction.extractor import RefusalError, default_model, extract
 from stix_generator.extraction.grounding import _grounding_reason, verify_grounding
 from stix_generator.extraction.text_normalize import normalize_for_matching
 from stix_generator.extraction.schema import ExtractionResult
@@ -590,9 +590,9 @@ def _short_validation_error(exc: ValidationError) -> str:
 
 
 def create_app(
-    data_root: Path, extract_fn: ExtractFn = extract, model: str = DEFAULT_MODEL, review_fn: ReviewFn = review_gold
+    data_root: Path, extract_fn: ExtractFn = extract, model: str | None = None, review_fn: ReviewFn = review_gold
 ) -> FastAPI:
-    store = RunStore(data_root, extract_fn, model, review_fn)
+    store = RunStore(data_root, extract_fn, model or default_model(), review_fn)
     app = FastAPI(title="STIX Workbench", docs_url=None, redoc_url=None)
     app.state.store = store
     app.state.code_at_start = code_fingerprint()
