@@ -2,6 +2,11 @@
 
 Turns narrative cyber threat intelligence reports (PDF/text) into STIX 2.1 bundles using Claude, then validates the result against the official schema.
 
+![The STIX Workbench reviewing an extraction: clicking an item highlights its evidence in the report, the downgraded filter shows relationships the verifier weakened, then the relationship map, schema validation and the pre-save checks](docs/workbench-demo.gif)
+
+*The [STIX Workbench](WORKBENCH.md) reviewing Claude's extraction of a fictional sample report
+([`data/notional_reports/`](data/notional_reports/)). Every actor, victim and indicator in it is made up.*
+
 ## Getting the code
 
 This repo includes the official STIX 2.1 schemas as a **git submodule**, so a plain clone leaves that folder empty. Clone it like this instead:
@@ -192,6 +197,7 @@ key, or writes to `data/`.
 - `stix_generator/review/` — the checks the Workbench runs before saving a gold file: instant rule-based checks, and an optional Claude review that flags likely mistakes
 - `stix_generator/workbench/` — the STIX Workbench review UI (server + single-file HTML page); guide in `WORKBENCH.md`
 - `tests/` — the test suite (see "Running the tests")
+- `docs/workbench-demo.gif` — the Workbench tour at the top of this page; `scripts/make_demo_gif.py` re-records it after UI changes (no API calls; needs Node.js with Playwright, and ffmpeg)
 - `data/reports/` — put source PDF/text reports here
 - `data/notional_reports/` — five fictional reports for trying the pipeline or the Workbench. The actors, malware, victims and CVEs are invented and every indicator is in a reserved range; the only real names are a few legitimate utilities (PowerShell, rclone and the like), there to test the tool-vs-malware rule (see the README in that folder)
 - `data/output/` — generated STIX bundles land here
