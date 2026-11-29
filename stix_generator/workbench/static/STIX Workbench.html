@@ -4164,8 +4164,9 @@ class Component extends DCLogic {
 
   addRel() {
     const items = this.items();
-    const first = items[0], second = items[1] || items[0];
-    if (!first) return;
+    // Needs two different items: a relationship from an item to itself is never valid.
+    const first = items[0], second = items[1];
+    if (!first || !second) return;
     const idx = this.rels().length;
     this.mutate(ir => {
       ir.relationships = ir.relationships || [];
@@ -4264,7 +4265,10 @@ class Component extends DCLogic {
         go: () => this.setState({ sel: { kind: "rel", id: i } })
       };
     });
-    if (relRows.length) groups.push({ label: "RELATIONSHIPS", color: "#6fe3a4", count: rels.length, rows: relRows });
+    // Shown whenever there's something to link, even with no relationships yet or with a
+    // filter that hides them all, so its "+ add" button is always reachable.
+    if (relRows.length || this.items().length >= 2)
+      groups.push({ label: "RELATIONSHIPS", color: "#6fe3a4", count: rels.length, rows: relRows });
 
     const linksFor = id => rels.map((r, i) => ({ r, i }))
       .filter(({ r }) => r.source_local_id === id || r.target_local_id === id)
@@ -4472,18 +4476,6 @@ class Component extends DCLogic {
         const key = g.label === "OBSERVABLES" ? "observable" : (g.label === "RELATIONSHIPS" ? "relationship" : g.label.toLowerCase());
         return { ...g, hint: g.label.toLowerCase() + ": " + (TYPE_HINTS[key] || ""), isRel: g.label === "RELATIONSHIPS", add: () => this.addRel() };
       }),
-      addRelationship: () => {
-        const first = this.items()[0], second = this.items()[1] || first;
-        if (!first) return;
-        const idx = rels.length;
-        this.mutate(i2 => { i2.relationships = i2.relationships || []; i2.relationships.push({
-          source_local_id: first.local_id, relationship_type: "related-to", target_local_id: second.local_id,
-          description: "", evidence_quote: "", grounding_status: "unverified", verdict: ""
-        }); });
-        this.setState({ sel: { kind: "rel", id: idx }, tab: "list" });
-        this.touch("rel" + idx);
-      },
-
       mapW: mapWidth + "px", mapH: mapH + "px",
       mapCols: shown.map(i => ({ label: COLS[i].label, left: colX[i] + "px" })),
       mapNodes, mapEdges,
