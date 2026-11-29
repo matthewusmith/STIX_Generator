@@ -4557,7 +4557,10 @@ class Component extends DCLogic {
       mergeInto: e => {
         const into = e.target.value;
         if (!into || !cur) return;
-        this.mergeItems(cur.local_id, into);
+        const from = cur.local_id;
+        // Same snapshot-and-undo path as a delete (and as a merge applied from the review).
+        this.deleteWithUndo(`'${this.nameOf(from)}' into '${this.nameOf(into)}'`,
+                            () => this.mergeItems(from, into), { verb: "Merged" });
       },
 
       r_index: sel.kind === "rel" ? sel.id : 0,
