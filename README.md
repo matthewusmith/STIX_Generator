@@ -106,8 +106,9 @@ verb the text actually supports), or `unsupported` (dropped). Every call sends t
 prompt, and a cached copy of the report, so passes B and C mostly read from the prompt cache rather
 than re-paying for the report.
 
-**Model.** Extraction uses Claude Opus 5 (`claude-opus-5`) by default. Override per run with
-`--model <id>`, or for every run by putting `STIX_GENERATOR_MODEL=<id>` in `.env`. Threat reports read
+**Model.** Extraction uses Claude Opus 5 (`claude-opus-5`) by default. Override it per run with
+`--model <id>`, or for every run by adding a line `STIX_GENERATOR_MODEL=<id>` to `.env`. (If
+`STIX_GENERATOR_MODEL` is also set in your terminal, the terminal's value wins over `.env`.) Threat reports read
 a lot like offensive-security material, so Opus 5's safety classifiers occasionally decline one;
 requests opt into server-side fallback, which re-runs a declined pass on the model Anthropic
 recommends for that refusal category (Claude Opus 4.8 for cyber). When that happens the run prints
@@ -180,15 +181,19 @@ links from missed entities. Right-endpoints-wrong-verb cases are listed separate
 .venv\Scripts\python.exe -m pytest
 ```
 
-The extractor tests use a scripted fake client (`tests/fake_anthropic.py`), so nothing here touches
-the network or needs an API key.
+The extractor tests use a scripted fake client (`tests/fake_anthropic.py`), and the Workbench tests
+use a stubbed extractor and a temporary data folder, so nothing here touches the network, needs an API
+key, or writes to `data/`.
 
 ## Project layout
 
 - `stix_generator/` — the actual pipeline code (ingestion → extraction → construction → validation)
 - `stix_generator/evaluation/` — precision/recall/F1 scoring against gold-standard extractions
-- `stix_generator/workbench/` — the STIX Workbench review UI (server + single-file HTML page)
+- `stix_generator/review/` — the checks the Workbench runs before saving a gold file: instant rule-based checks, and an optional Claude review that flags likely mistakes
+- `stix_generator/workbench/` — the STIX Workbench review UI (server + single-file HTML page); guide in `WORKBENCH.md`
+- `tests/` — the test suite (see "Running the tests")
 - `data/reports/` — put source PDF/text reports here
+- `data/notional_reports/` — five fictional reports for trying the pipeline or the Workbench. The actors, malware, victims and CVEs are invented and every indicator is in a reserved range; the only real names are a few legitimate utilities (PowerShell, rclone and the like), there to test the tool-vs-malware rule (see the README in that folder)
 - `data/output/` — generated STIX bundles land here
 - `data/golden/` — hand-verified gold-standard extractions, used to score accuracy
 - `data/workbench/` — one folder per Workbench run (report text, original and edited IR, review marks)
